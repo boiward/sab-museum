@@ -1244,10 +1244,10 @@ export class Renderer {
     ctx.ellipse(hx + 8.0, hy + 1.2, 1.4, 1.9, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Back hair silhouette behind the face
+    // Back hair silhouette behind the face (kept above the jawline)
     ctx.fillStyle = '#1b1008';
     ctx.beginPath();
-    ctx.ellipse(hx, hy - 1.4, 9.2, 10.6, 0, 0, Math.PI * 2);
+    ctx.ellipse(hx, hy - 3.0, 8.9, 10.2, 0, 0, Math.PI * 2);
     ctx.fill();
 
     // Face
@@ -1277,36 +1277,23 @@ export class Renderer {
     ctx.closePath();
     ctx.fill();
 
-    // Loose side strands (long, reaching the shoulders)
+    // Loose side locks framing the temples (short, ending beside the cheeks)
     ctx.fillStyle = '#201209';
-    const strandL = hx - 7.2;
-    const strandR = hx + 7.2;
+    const strandL = hx - 7.6;
+    const strandR = hx + 7.6;
     ctx.beginPath();
-    ctx.moveTo(strandL - 0.6, hy - 4.4);
-    ctx.bezierCurveTo(strandL - 2.4, hy + 3, strandL - 2.0 + hairSway * 0.4, hy + 12, strandL - 1.2 + hairSway, hy + 20);
-    ctx.quadraticCurveTo(strandL + 0.6 + hairSway, hy + 16, strandL + 0.2, hy + 10);
-    ctx.bezierCurveTo(strandL - 0.6, hy + 4, strandL - 0.4, hy - 0.6, strandL + 0.6, hy - 4.2);
+    ctx.moveTo(strandL - 0.6, hy - 4.6);
+    ctx.bezierCurveTo(strandL - 1.8, hy + 0.4, strandL - 1.6 + hairSway * 0.2, hy + 4.0, strandL - 0.8 + hairSway * 0.4, hy + 7.2);
+    ctx.quadraticCurveTo(strandL + 0.8 + hairSway * 0.4, hy + 4.6, strandL + 0.4, hy + 0.4);
+    ctx.bezierCurveTo(strandL + 0.2, hy - 1.6, strandL + 0.2, hy - 3.4, strandL + 0.6, hy - 4.4);
     ctx.closePath();
     ctx.fill();
     ctx.beginPath();
-    ctx.moveTo(strandR + 0.6, hy - 4.4);
-    ctx.bezierCurveTo(strandR + 2.2, hy + 2.6, strandR + 2.0 + hairSway * 0.4, hy + 10, strandR + 1.4 + hairSway, hy + 16);
-    ctx.quadraticCurveTo(strandR - 0.2 + hairSway, hy + 13, strandR + 0.0, hy + 8);
-    ctx.bezierCurveTo(strandR + 0.4, hy + 3, strandR + 0.4, hy - 1, strandR - 0.6, hy - 4.2);
+    ctx.moveTo(strandR + 0.6, hy - 4.6);
+    ctx.bezierCurveTo(strandR + 1.8, hy + 0.4, strandR + 1.6 + hairSway * 0.2, hy + 4.0, strandR + 0.8 + hairSway * 0.4, hy + 7.2);
+    ctx.quadraticCurveTo(strandR - 0.8 + hairSway * 0.4, hy + 4.6, strandR - 0.4, hy + 0.4);
+    ctx.bezierCurveTo(strandR - 0.2, hy - 1.6, strandR - 0.2, hy - 3.4, strandR - 0.6, hy - 4.4);
     ctx.closePath();
-    ctx.fill();
-
-    // Little low ponytail peeking behind the neck
-    ctx.fillStyle = '#170d06';
-    ctx.beginPath();
-    ctx.moveTo(hx - 2.2, hy + 8.6);
-    ctx.quadraticCurveTo(hx - 3.4 + hairSway * 0.4, hy + 12.4, hx - 0.8 + hairSway * 0.6, hy + 15.2);
-    ctx.quadraticCurveTo(hx + 1.2 + hairSway * 0.6, hy + 12.4, hx + 0.6, hy + 9.0);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#0d0704';
-    ctx.beginPath();
-    ctx.ellipse(hx - 0.6, hy + 8.4, 2.4, 0.9, 0.1, 0, Math.PI * 2);
     ctx.fill();
 
     // Hair highlights
@@ -1322,8 +1309,8 @@ export class Renderer {
     ctx.beginPath();
     ctx.moveTo(hx - 4.0, hy - 9.6);
     ctx.quadraticCurveTo(hx - 0.4, hy - 11.2, hx + 2.2, hy - 10.6);
-    ctx.moveTo(strandL - 1.0 + hairSway * 0.5, hy + 2);
-    ctx.quadraticCurveTo(strandL - 1.4 + hairSway * 0.6, hy + 8, strandL - 1.0 + hairSway * 0.8, hy + 14);
+    ctx.moveTo(strandL - 0.6 + hairSway * 0.2, hy - 1);
+    ctx.quadraticCurveTo(strandL - 0.8 + hairSway * 0.3, hy + 2.4, strandL - 0.6 + hairSway * 0.4, hy + 5.6);
     ctx.stroke();
 
     // ── Face details ──────────────────────────────────────────────────────
@@ -1696,50 +1683,48 @@ export class Renderer {
     const hairSway = moving ? swing * 1.9 : Math.sin(t * 1.4 + 0.5) * 0.9;
     const rim      = this._ambient === 'museum' ? '#fff0c8' : '#e5f3ff';
 
-    // ── Knee socks, shoes & legs ──────────────────────────────────────────
+    // ── Bare legs & dark Mary Janes ───────────────────────────────────────
     const drawLeg = (x, lift, side) => {
       const ankleY = -2 - lift * 2.0;
 
-      // Thigh (skin, tiny bit above the sock)
-      ctx.fillStyle = '#f3cba9';
+      // Bare leg with soft shading
+      const legGrad = ctx.createLinearGradient(x - 2.5, 0, x + 2.5, 0);
+      legGrad.addColorStop(0,   '#dcae88');
+      legGrad.addColorStop(0.5, '#f3cba9');
+      legGrad.addColorStop(1,   '#e8bc96');
+      ctx.fillStyle = legGrad;
       ctx.beginPath();
-      ctx.roundRect(x - 2.3, -17.4, 4.6, 5.2, 1.8);
+      ctx.roundRect(x - 2.35, -17.4, 4.7, Math.max(6, ankleY + 17.6), 2.0);
       ctx.fill();
 
-      // Knee-high sock
-      const sockGrad = ctx.createLinearGradient(x - 2.4, 0, x + 2.4, 0);
-      sockGrad.addColorStop(0,   '#e6e0f4');
-      sockGrad.addColorStop(0.5, '#ffffff');
-      sockGrad.addColorStop(1,   '#f0ecfa');
-      ctx.fillStyle = sockGrad;
+      // Knee hint
+      ctx.fillStyle = 'rgba(190,130,100,0.16)';
       ctx.beginPath();
-      ctx.roundRect(x - 2.4, -12.8, 4.8, Math.max(4, ankleY + 12.8), 1.8);
+      ctx.ellipse(x, -10.2, 1.9, 1.2, 0, 0, Math.PI * 2);
       ctx.fill();
-      // Sock top band
-      ctx.strokeStyle = '#d3c8ea';
-      ctx.lineWidth = 0.8;
-      ctx.beginPath();
-      ctx.moveTo(x - 2.4, -11.8);
-      ctx.lineTo(x + 2.4, -11.8);
-      ctx.stroke();
 
-      // Mary Jane shoe (soft lilac-white)
-      ctx.fillStyle = '#faf7ff';
+      // Dark Mary Jane shoe
+      ctx.fillStyle = '#2b2434';
       ctx.beginPath();
       ctx.ellipse(x + side * 0.4, ankleY + 0.4, 3.5, 2.1, side * 0.12, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(155,138,195,0.7)';
+      ctx.strokeStyle = 'rgba(18,14,24,0.8)';
       ctx.lineWidth = 0.7;
       ctx.stroke();
+      // Toe highlight
+      ctx.fillStyle = 'rgba(140,125,170,0.35)';
+      ctx.beginPath();
+      ctx.ellipse(x + side * 0.4 - 0.7, ankleY - 0.2, 1.4, 0.6, 0, 0, Math.PI * 2);
+      ctx.fill();
       // Strap
-      ctx.strokeStyle = '#b9a8dd';
+      ctx.strokeStyle = '#1c1724';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(x - 1.8, ankleY - 1.8);
       ctx.quadraticCurveTo(x, ankleY - 2.6, x + 1.8, ankleY - 1.8);
       ctx.stroke();
-      // Tiny heart buckle
-      ctx.fillStyle = '#e7a9c8';
+      // Tiny golden buckle
+      ctx.fillStyle = '#d8b95a';
       ctx.beginPath();
       ctx.arc(x, ankleY - 2.3, 0.65, 0, Math.PI * 2);
       ctx.fill();
@@ -1747,12 +1732,12 @@ export class Renderer {
     drawLeg(-3.6, stepR, -1);
     drawLeg( 3.6, stepL,  1);
 
-    // ── Pleated skirt ─────────────────────────────────────────────────────
+    // ── Pleated skirt (deep plum) ─────────────────────────────────────────
     const skirtGrad = ctx.createLinearGradient(-10, 0, 10, 0);
-    skirtGrad.addColorStop(0,   '#9c8acb');
-    skirtGrad.addColorStop(0.4, '#bca9e6');
-    skirtGrad.addColorStop(0.8, '#d5c5f4');
-    skirtGrad.addColorStop(1,   '#e3d6fb');
+    skirtGrad.addColorStop(0,   '#2f2640');
+    skirtGrad.addColorStop(0.4, '#44355a');
+    skirtGrad.addColorStop(0.8, '#58476e');
+    skirtGrad.addColorStop(1,   '#6a5782');
     ctx.fillStyle = skirtGrad;
     ctx.beginPath();
     ctx.moveTo(-6.6, -28.4);
@@ -1771,7 +1756,7 @@ export class Renderer {
     ctx.fill();
 
     // Pleat shadows & plaid hint
-    ctx.strokeStyle = 'rgba(105,86,160,0.45)';
+    ctx.strokeStyle = 'rgba(22,15,34,0.55)';
     ctx.lineWidth = 0.7;
     for (let i = 1; i < pleats; i++) {
       const px = -10.2 + i * 4.1;
@@ -1780,7 +1765,7 @@ export class Renderer {
       ctx.lineTo(px + swayX, -16.6);
       ctx.stroke();
     }
-    ctx.strokeStyle = 'rgba(255,255,255,0.30)';
+    ctx.strokeStyle = 'rgba(215,205,235,0.16)';
     ctx.lineWidth = 0.6;
     ctx.beginPath();
     ctx.moveTo(-8.2, -23.6);
@@ -1791,11 +1776,11 @@ export class Renderer {
     ctx.quadraticCurveTo(0, -18.8, 9.4 + swayX * 0.6, -19.6);
     ctx.stroke();
 
-    // ── White top + pastel ribbon ─────────────────────────────────────────
+    // ── Muted ivory top + deep rose ribbon ────────────────────────────────
     const topGrad = ctx.createLinearGradient(-6, 0, 6, 0);
-    topGrad.addColorStop(0,   '#e8e2f2');
-    topGrad.addColorStop(0.5, '#fbf9ff');
-    topGrad.addColorStop(1,   '#ffffff');
+    topGrad.addColorStop(0,   '#c9c3d5');
+    topGrad.addColorStop(0.5, '#ece8f3');
+    topGrad.addColorStop(1,   '#f7f5fa');
     ctx.fillStyle = topGrad;
     ctx.beginPath();
     ctx.moveTo(-6.4, -40.4);
@@ -1806,19 +1791,19 @@ export class Renderer {
     ctx.fill();
 
     // Ribbon bow at the collar
-    ctx.fillStyle = '#f0afc9';
+    ctx.fillStyle = '#b96a8b';
     ctx.beginPath();
     ctx.ellipse(-2.4, -40.2, 1.9, 1.4, -0.35, 0, Math.PI * 2);
     ctx.fill();
     ctx.beginPath();
     ctx.ellipse( 2.4, -40.2, 1.9, 1.4,  0.35, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#e394b5';
+    ctx.fillStyle = '#9c4f70';
     ctx.beginPath();
     ctx.arc(0, -40.2, 1.0, 0, Math.PI * 2);
     ctx.fill();
     // Ribbon tails
-    ctx.strokeStyle = '#e8a0bd';
+    ctx.strokeStyle = '#ad5f80';
     ctx.lineWidth = 0.9;
     ctx.lineCap = 'round';
     ctx.beginPath();
@@ -1828,15 +1813,15 @@ export class Renderer {
     ctx.lineTo(1.4, -37.2);
     ctx.stroke();
 
-    // ── Oversized pastel cardigan ─────────────────────────────────────────
+    // ── Oversized dark plum-charcoal cardigan ─────────────────────────────
     const cardLeft = ctx.createLinearGradient(-12, 0, -2, 0);
-    cardLeft.addColorStop(0,   '#b9a7dd');
-    cardLeft.addColorStop(0.55, '#cfc0ec');
-    cardLeft.addColorStop(1,   '#ddd0f5');
+    cardLeft.addColorStop(0,   '#2c2538');
+    cardLeft.addColorStop(0.55, '#40354f');
+    cardLeft.addColorStop(1,   '#4f4361');
     const cardRight = ctx.createLinearGradient(2, 0, 12, 0);
-    cardRight.addColorStop(0,   '#e2d6f7');
-    cardRight.addColorStop(0.55, '#f1e9fd');
-    cardRight.addColorStop(1,   '#fbf7ff');
+    cardRight.addColorStop(0,   '#4c405e');
+    cardRight.addColorStop(0.55, '#5e5073');
+    cardRight.addColorStop(1,   '#726087');
 
     // Left cardigan panel
     ctx.fillStyle = cardLeft;
@@ -1863,7 +1848,7 @@ export class Renderer {
     ctx.fill();
 
     // Ribbed front edges
-    ctx.strokeStyle = 'rgba(150,132,200,0.65)';
+    ctx.strokeStyle = 'rgba(168,152,200,0.55)';
     ctx.lineWidth = 1.0;
     ctx.beginPath();
     ctx.moveTo(-3.8, -42.6);
@@ -1873,7 +1858,7 @@ export class Renderer {
     ctx.stroke();
 
     // Knit texture lines on panels
-    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+    ctx.strokeStyle = 'rgba(220,210,240,0.13)';
     ctx.lineWidth = 0.6;
     ctx.beginPath();
     ctx.moveTo(-8.0, -38);
@@ -1883,7 +1868,7 @@ export class Renderer {
     ctx.stroke();
 
     // Ribbed hem of cardigan
-    ctx.strokeStyle = 'rgba(160,142,210,0.55)';
+    ctx.strokeStyle = 'rgba(170,152,205,0.5)';
     ctx.lineWidth = 1.0;
     ctx.beginPath();
     ctx.moveTo(-10.4 + swayX * 0.5, -21.0);
@@ -1913,9 +1898,9 @@ export class Renderer {
       ctx.translate(shoulderX, -40.4);
       ctx.rotate(angle);
       const sleeve = ctx.createLinearGradient(-2.8, 0, 2.8, 0);
-      sleeve.addColorStop(0, light ? '#ded2f5' : '#c3b1e3');
-      sleeve.addColorStop(0.55, light ? '#f3ecfd' : '#ddd0f3');
-      sleeve.addColorStop(1, light ? '#ffffff' : '#f8f3ff');
+      sleeve.addColorStop(0, light ? '#5a4c70' : '#3a3048');
+      sleeve.addColorStop(0.55, light ? '#6c5c84' : '#4c405e');
+      sleeve.addColorStop(1, light ? '#807096' : '#5c4e71');
       ctx.fillStyle = sleeve;
       ctx.beginPath();
       ctx.moveTo(-3.0, 0);
@@ -1926,7 +1911,7 @@ export class Renderer {
       ctx.fill();
 
       // Ribbed cuff
-      ctx.strokeStyle = 'rgba(155,136,205,0.65)';
+      ctx.strokeStyle = 'rgba(170,152,205,0.55)';
       ctx.lineWidth = 0.9;
       ctx.beginPath();
       ctx.moveTo(-2.6, 17.6);
@@ -1960,11 +1945,11 @@ export class Renderer {
     ctx.ellipse(0, -44.9, 2.2, 0.9, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // ── Flowing blue-black hair (back layer) ──────────────────────────────
+    // ── Flowing black hair (back layer, medium length) ────────────────────
     const hairBase = ctx.createLinearGradient(-10, -60, 10, -20);
-    hairBase.addColorStop(0,   '#1d1b40');
-    hairBase.addColorStop(0.5, '#0e0c22');
-    hairBase.addColorStop(1,   '#070614');
+    hairBase.addColorStop(0,   '#1a191f');
+    hairBase.addColorStop(0.5, '#0c0c10');
+    hairBase.addColorStop(1,   '#050506');
 
     ctx.fillStyle = hairBase;
     ctx.beginPath();
@@ -2031,7 +2016,7 @@ export class Renderer {
     ctx.fill();
 
     // Side strands over cheeks
-    ctx.fillStyle = '#100e24';
+    ctx.fillStyle = '#0a0a0d';
     ctx.beginPath();
     ctx.moveTo(hx - 7.2, hy - 3.2);
     ctx.quadraticCurveTo(hx - 8.6, hy + 4.2, hx - 7.0 + hairSway * 0.3, hy + 11.4);
@@ -2045,21 +2030,21 @@ export class Renderer {
     ctx.closePath();
     ctx.fill();
 
-    // Blue-violet highlight strokes
-    ctx.strokeStyle = 'rgba(92,84,165,0.6)';
+    // Soft cool highlight strokes on black hair
+    ctx.strokeStyle = 'rgba(110,108,145,0.55)';
     ctx.lineWidth = 0.9;
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(hx - 5.2, hy - 9.0);
     ctx.quadraticCurveTo(hx - 1.2, hy - 11.2, hx + 3.4, hy - 9.8);
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(165,155,240,0.35)';
+    ctx.strokeStyle = 'rgba(175,172,210,0.35)';
     ctx.lineWidth = 0.7;
     ctx.beginPath();
     ctx.moveTo(hx - 3.8, hy - 10.0);
     ctx.quadraticCurveTo(hx - 0.4, hy - 11.6, hx + 2.4, hy - 11.0);
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(92,84,165,0.45)';
+    ctx.strokeStyle = 'rgba(110,108,145,0.4)';
     ctx.lineWidth = 0.8;
     ctx.beginPath();
     ctx.moveTo(hx - 8.6 + hairSway * 0.4, hy + 0.6);
@@ -2085,8 +2070,8 @@ export class Renderer {
       ctx.lineWidth = 0.45;
       ctx.stroke();
     };
-    drawStar(hx + 5.9, hy - 8.4, 2.1, 0.95, '#f6cfe3', 'rgba(200,120,160,0.55)');
-    drawStar(hx - 6.0, hy - 7.8, 1.6, 0.75, '#f4e3a8', 'rgba(180,150,70,0.5)');
+    drawStar(hx + 5.9, hy - 8.4, 2.1, 0.95, '#cf93ae', 'rgba(120,70,95,0.6)');
+    drawStar(hx - 6.0, hy - 7.8, 1.6, 0.75, '#d8b95a', 'rgba(150,120,55,0.55)');
 
     // ── Face details ──────────────────────────────────────────────────────
     const eyeY = hy + 0.9;
@@ -2127,23 +2112,24 @@ export class Renderer {
       }
     }
 
-    // Round golden wire glasses
-    ctx.strokeStyle = '#c4a85e';
-    ctx.lineWidth = 1.05;
-    ctx.fillStyle = 'rgba(200,222,255,0.10)';
-    const r = 3.45;
-    ctx.beginPath(); ctx.arc(hx - 3.9, eyeY - 0.2, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.arc(hx + 3.9, eyeY - 0.2, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // Slim rectangular glasses — narrow dark-gold frames
+    ctx.strokeStyle = '#7a6740';
+    ctx.lineWidth = 1.1;
+    ctx.lineJoin = 'round';
+    ctx.fillStyle = 'rgba(200,222,255,0.09)';
+    const lensW = 6.5, lensH = 4.0, lensY = eyeY - 2.2;
+    ctx.beginPath(); ctx.roundRect(hx - 7.6, lensY, lensW, lensH, 1.5); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(hx + 1.1, lensY, lensW, lensH, 1.5); ctx.fill(); ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(hx - 0.45, eyeY - 0.4);
-    ctx.quadraticCurveTo(hx, eyeY - 1.0, hx + 0.45, eyeY - 0.4);
+    ctx.moveTo(hx - 1.1, eyeY - 0.6);
+    ctx.quadraticCurveTo(hx, eyeY - 1.2, hx + 1.1, eyeY - 0.6);
     ctx.stroke();
     ctx.lineWidth = 0.85;
     ctx.beginPath();
-    ctx.moveTo(hx - 7.3, eyeY - 0.4);
-    ctx.lineTo(hx - 8.8, eyeY);
-    ctx.moveTo(hx + 7.3, eyeY - 0.4);
-    ctx.lineTo(hx + 8.8, eyeY);
+    ctx.moveTo(hx - 7.6, eyeY - 0.7);
+    ctx.lineTo(hx - 8.8, eyeY - 0.3);
+    ctx.moveTo(hx + 7.6, eyeY - 0.7);
+    ctx.lineTo(hx + 8.8, eyeY - 0.3);
     ctx.stroke();
 
     // Lens glint
@@ -2151,10 +2137,10 @@ export class Renderer {
     ctx.strokeStyle = `rgba(255,255,255,${glint})`;
     ctx.lineWidth = 0.75;
     ctx.beginPath();
-    ctx.arc(hx - 4.6, eyeY - 0.9, 2.1, Math.PI * 1.05, Math.PI * 1.45);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(hx + 3.2, eyeY - 0.9, 2.1, Math.PI * 1.05, Math.PI * 1.45);
+    ctx.moveTo(hx - 6.7, lensY + 1.5);
+    ctx.lineTo(hx - 4.6, lensY + 0.8);
+    ctx.moveTo(hx + 2.0, lensY + 1.5);
+    ctx.lineTo(hx + 4.1, lensY + 0.8);
     ctx.stroke();
 
     // Nose
@@ -2197,47 +2183,41 @@ export class Renderer {
     const hairSway = moving ? swing * 2.2 : Math.sin(t * 1.4 + 0.5) * 1.1;
     const rim      = this._ambient === 'museum' ? '#fff0c8' : '#e5f3ff';
 
-    // ── Knee socks, shoes & legs ──────────────────────────────────────────
+    // ── Bare legs & dark Mary Janes ───────────────────────────────────────
     const drawLeg = (x, lift, side) => {
       const ankleY = -2 - lift * 2.0;
 
-      ctx.fillStyle = '#f1c8a5';
+      const legGrad = ctx.createLinearGradient(x - 2.5, 0, x + 2.5, 0);
+      legGrad.addColorStop(0,   '#d8aa84');
+      legGrad.addColorStop(0.5, '#efc7a4');
+      legGrad.addColorStop(1,   '#e3b791');
+      ctx.fillStyle = legGrad;
       ctx.beginPath();
-      ctx.roundRect(x - 2.3, -17.4, 4.6, 5.2, 1.8);
+      ctx.roundRect(x - 2.35, -17.4, 4.7, Math.max(6, ankleY + 17.6), 2.0);
       ctx.fill();
 
-      const sockGrad = ctx.createLinearGradient(x - 2.4, 0, x + 2.4, 0);
-      sockGrad.addColorStop(0,   '#e3ddf1');
-      sockGrad.addColorStop(0.5, '#fdfcff');
-      sockGrad.addColorStop(1,   '#eeeaf8');
-      ctx.fillStyle = sockGrad;
+      ctx.fillStyle = 'rgba(186,126,96,0.18)';
       ctx.beginPath();
-      ctx.roundRect(x - 2.4, -12.8, 4.8, Math.max(4, ankleY + 12.8), 1.8);
+      ctx.ellipse(x, -10.2, 1.8, 1.1, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = '#d3c8ea';
-      ctx.lineWidth = 0.8;
-      ctx.beginPath();
-      ctx.moveTo(x - 2.4, -11.8);
-      ctx.lineTo(x + 2.4, -11.8);
-      ctx.stroke();
 
-      ctx.fillStyle = '#f8f4ff';
+      ctx.fillStyle = '#272130';
       ctx.beginPath();
       ctx.ellipse(x + side * 0.4, ankleY + 0.4, 3.4, 2.0, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(155,138,195,0.65)';
+      ctx.strokeStyle = 'rgba(16,12,22,0.8)';
       ctx.lineWidth = 0.7;
       ctx.stroke();
     };
     drawLeg(-3.6, stepR, -1);
     drawLeg( 3.6, stepL,  1);
 
-    // ── Pleated skirt (back) ──────────────────────────────────────────────
+    // ── Pleated skirt (back, deep plum) ───────────────────────────────────
     const skirtGrad = ctx.createLinearGradient(-10, 0, 10, 0);
-    skirtGrad.addColorStop(0,   '#9482c3');
-    skirtGrad.addColorStop(0.4, '#b5a1df');
-    skirtGrad.addColorStop(0.8, '#cdbced');
-    skirtGrad.addColorStop(1,   '#dccff5');
+    skirtGrad.addColorStop(0,   '#2b223b');
+    skirtGrad.addColorStop(0.4, '#403155');
+    skirtGrad.addColorStop(0.8, '#534268');
+    skirtGrad.addColorStop(1,   '#64527a');
     ctx.fillStyle = skirtGrad;
     ctx.beginPath();
     ctx.moveTo(-6.6, -28.4);
@@ -2253,7 +2233,7 @@ export class Renderer {
     ctx.quadraticCurveTo(-9.0 + swayX * 0.4, -22, -6.6, -28.4);
     ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = 'rgba(95,78,145,0.45)';
+    ctx.strokeStyle = 'rgba(20,14,32,0.55)';
     ctx.lineWidth = 0.7;
     for (let i = 1; i < pleats; i++) {
       const px = -10.2 + i * 4.1;
@@ -2263,12 +2243,12 @@ export class Renderer {
       ctx.stroke();
     }
 
-    // ── Cardigan back ─────────────────────────────────────────────────────
+    // ── Cardigan back (dark plum-charcoal) ────────────────────────────────
     const cardGrad = ctx.createLinearGradient(-12, 0, 12, 0);
-    cardGrad.addColorStop(0,    '#b7a5db');
-    cardGrad.addColorStop(0.4,  '#d2c3ee');
-    cardGrad.addColorStop(0.75, '#e9dffb');
-    cardGrad.addColorStop(1,    '#f9f4ff');
+    cardGrad.addColorStop(0,    '#2c2538');
+    cardGrad.addColorStop(0.4,  '#42364f');
+    cardGrad.addColorStop(0.75, '#584a6b');
+    cardGrad.addColorStop(1,    '#6c5b81');
     ctx.fillStyle = cardGrad;
     ctx.beginPath();
     ctx.moveTo(-7.8, -42.6);
@@ -2282,13 +2262,13 @@ export class Renderer {
     ctx.fill();
 
     // Back seams + ribbed hem
-    ctx.strokeStyle = 'rgba(155,136,205,0.55)';
+    ctx.strokeStyle = 'rgba(172,155,208,0.5)';
     ctx.lineWidth = 0.9;
     ctx.beginPath();
     ctx.moveTo(-10.4 + swayX * 0.5, -21.2);
     ctx.quadraticCurveTo(0, -19.6, 10.4 + swayX * 0.5, -21.2);
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+    ctx.strokeStyle = 'rgba(220,210,240,0.15)';
     ctx.lineWidth = 0.6;
     ctx.beginPath();
     ctx.moveTo(-6.0, -37);
@@ -2298,7 +2278,7 @@ export class Renderer {
     ctx.stroke();
 
     // Back collar
-    ctx.fillStyle = '#ded2f3';
+    ctx.fillStyle = '#4a3e5b';
     ctx.beginPath();
     ctx.roundRect(-4.6, -43.6, 9.2, 2.7, 1.2);
     ctx.fill();
@@ -2309,9 +2289,9 @@ export class Renderer {
       ctx.translate(shoulderX, -40.4);
       ctx.rotate(angle);
       const sleeve = ctx.createLinearGradient(-2.8, 0, 2.8, 0);
-      sleeve.addColorStop(0, light ? '#dccff4' : '#bfaadf');
-      sleeve.addColorStop(0.55, light ? '#f1e9fc' : '#dacdf1');
-      sleeve.addColorStop(1, light ? '#ffffff' : '#f6f0ff');
+      sleeve.addColorStop(0, light ? '#584a6e' : '#382e46');
+      sleeve.addColorStop(0.55, light ? '#6a5a82' : '#4a3e5c');
+      sleeve.addColorStop(1, light ? '#7e6e94' : '#5a4c6f');
       ctx.fillStyle = sleeve;
       ctx.beginPath();
       ctx.moveTo(-3.0, 0);
@@ -2320,7 +2300,7 @@ export class Renderer {
       ctx.quadraticCurveTo(3.8, 10, 3.0, 0);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = 'rgba(155,136,205,0.65)';
+      ctx.strokeStyle = 'rgba(170,152,205,0.5)';
       ctx.lineWidth = 0.9;
       ctx.beginPath();
       ctx.moveTo(-2.6, 17.6);
@@ -2344,42 +2324,42 @@ export class Renderer {
     ctx.roundRect(-2.1, -46.4, 4.2, 5.0, 1.4);
     ctx.fill();
 
-    // ── Long flowing hair from behind ─────────────────────────────────────
+    // ── Medium-length black hair from behind ──────────────────────────────
     const hx = 0, hy = -53.6;
-    const hairGrad = ctx.createLinearGradient(-9, -62, 9, -24);
-    hairGrad.addColorStop(0,   '#1d1b40');
-    hairGrad.addColorStop(0.45, '#0e0c22');
-    hairGrad.addColorStop(1,   '#070614');
+    const hairGrad = ctx.createLinearGradient(-9, -62, 9, -28);
+    hairGrad.addColorStop(0,   '#1b1a20');
+    hairGrad.addColorStop(0.45, '#0c0c10');
+    hairGrad.addColorStop(1,   '#050506');
 
-    // Centre cascading mass
+    // Centre cascading mass ending around mid-back
     ctx.fillStyle = hairGrad;
     ctx.beginPath();
     ctx.moveTo(hx - 7.6, hy - 2);
-    ctx.bezierCurveTo(hx - 8.8, hy + 8, hx - 8.0 + hairSway * 0.3, hy + 19, hx - 6.2 + hairSway, hy + 28.6);
-    ctx.quadraticCurveTo(hx - 2.6 + hairSway, hy + 32.6, hx + 0.6 + hairSway, hy + 29.6);
-    ctx.quadraticCurveTo(hx + 4.0 + hairSway, hy + 32.6, hx + 6.6 + hairSway, hy + 28.2);
-    ctx.bezierCurveTo(hx + 8.2 + hairSway * 0.4, hy + 18, hx + 8.8, hy + 8, hx + 7.6, hy - 2);
+    ctx.bezierCurveTo(hx - 8.8, hy + 7, hx - 8.2 + hairSway * 0.3, hy + 14, hx - 6.2 + hairSway, hy + 20.4);
+    ctx.quadraticCurveTo(hx - 2.6 + hairSway, hy + 23.2, hx + 0.6 + hairSway, hy + 21.2);
+    ctx.quadraticCurveTo(hx + 4.0 + hairSway, hy + 23.2, hx + 6.6 + hairSway, hy + 20.0);
+    ctx.bezierCurveTo(hx + 8.2 + hairSway * 0.4, hy + 13.6, hx + 8.8, hy + 7, hx + 7.6, hy - 2);
     ctx.closePath();
     ctx.fill();
 
-    // Side flowing locks
+    // Side locks reaching the shoulders
     ctx.beginPath();
     ctx.moveTo(hx - 7.4, hy - 4);
-    ctx.bezierCurveTo(hx - 11.6, hy + 4, hx - 12.0 + hairSway * 0.5, hy + 17, hx - 9.8 + hairSway, hy + 25.6);
-    ctx.quadraticCurveTo(hx - 6.6 + hairSway, hy + 22.6, hx - 5.6 + hairSway * 0.7, hy + 18.6);
-    ctx.bezierCurveTo(hx - 6.2, hy + 9, hx - 5.8, hy + 2, hx - 5.4, hy - 4);
+    ctx.bezierCurveTo(hx - 11.2, hy + 3, hx - 11.6 + hairSway * 0.5, hy + 12, hx - 9.6 + hairSway, hy + 18.6);
+    ctx.quadraticCurveTo(hx - 6.6 + hairSway, hy + 16.4, hx - 5.6 + hairSway * 0.7, hy + 13.6);
+    ctx.bezierCurveTo(hx - 6.2, hy + 8, hx - 5.8, hy + 2, hx - 5.4, hy - 4);
     ctx.closePath();
     ctx.fill();
     ctx.beginPath();
     ctx.moveTo(hx + 7.4, hy - 4);
-    ctx.bezierCurveTo(hx + 11.6, hy + 4, hx + 12.0 + hairSway * 0.5, hy + 17, hx + 9.8 + hairSway, hy + 25.6);
-    ctx.quadraticCurveTo(hx + 6.6 + hairSway, hy + 22.6, hx + 5.6 + hairSway * 0.7, hy + 18.6);
-    ctx.bezierCurveTo(hx + 6.2, hy + 9, hx + 5.8, hy + 2, hx + 5.4, hy - 4);
+    ctx.bezierCurveTo(hx + 11.2, hy + 3, hx + 11.6 + hairSway * 0.5, hy + 12, hx + 9.6 + hairSway, hy + 18.6);
+    ctx.quadraticCurveTo(hx + 6.6 + hairSway, hy + 16.4, hx + 5.6 + hairSway * 0.7, hy + 13.6);
+    ctx.bezierCurveTo(hx + 6.2, hy + 8, hx + 5.8, hy + 2, hx + 5.4, hy - 4);
     ctx.closePath();
     ctx.fill();
 
     // Head back
-    ctx.fillStyle = '#0f0d24';
+    ctx.fillStyle = '#0d0d11';
     ctx.beginPath();
     ctx.ellipse(hx, hy, 7.8, 8.6, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -2389,13 +2369,13 @@ export class Renderer {
     ctx.beginPath();
     ctx.ellipse(hx, hy + 7.2, 4.2, 2.2, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#0f0d24';
+    ctx.fillStyle = '#0d0d11';
     ctx.beginPath();
     ctx.ellipse(hx, hy + 5.2, 6.8, 3.2, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Blue-violet wavy sheen
-    ctx.strokeStyle = 'rgba(96,88,175,0.55)';
+    // Soft cool wavy sheen on black hair
+    ctx.strokeStyle = 'rgba(112,110,150,0.5)';
     ctx.lineWidth = 1;
     ctx.lineCap = 'round';
     for (const xOff of [-5.2, -1.8, 1.8, 5.0]) {
@@ -2403,24 +2383,24 @@ export class Renderer {
       ctx.moveTo(hx + xOff * 0.8, hy - 6.2);
       ctx.bezierCurveTo(
         hx + xOff * 0.98 + Math.sin(t * 1.4 + xOff) * 0.8, hy + 2,
-        hx + xOff * 0.95 + hairSway * 0.4, hy + 12,
-        hx + xOff * 0.8 + hairSway, hy + 22,
+        hx + xOff * 0.95 + hairSway * 0.4, hy + 9,
+        hx + xOff * 0.8 + hairSway, hy + 16,
       );
       ctx.stroke();
     }
-    ctx.strokeStyle = 'rgba(170,160,245,0.32)';
+    ctx.strokeStyle = 'rgba(180,178,215,0.3)';
     ctx.lineWidth = 0.8;
     ctx.beginPath();
     ctx.moveTo(hx - 5.0, hy - 6.6);
     ctx.quadraticCurveTo(hx - 1.2, hy - 9.4, hx + 3.6, hy - 7.4);
     ctx.stroke();
 
-    // Pastel star clips peeking from the sides
-    ctx.fillStyle = '#f6cfe3';
+    // Muted star clips peeking from the sides
+    ctx.fillStyle = '#cf93ae';
     ctx.beginPath();
     ctx.arc(hx + 6.4, hy - 6.6, 1.35, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#f4e3a8';
+    ctx.fillStyle = '#d8b95a';
     ctx.beginPath();
     ctx.arc(hx - 6.5, hy - 6.2, 1.15, 0, Math.PI * 2);
     ctx.fill();
