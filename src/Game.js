@@ -287,7 +287,7 @@ export class Game {
     // Create or reposition player
     if (!this.player) {
       this.player = new Character('player', sx, sy, '#4ecdc4');
-      this.player.characterStyle = 'edwdw'; // Edwdw — gray coat, glasses, dark hair
+      this.player.characterStyle = 'edwdw'; // Edwdw — long dark hair, glasses, jeans & overshirt
       this.player.name = 'Edwdw';
       this.characters = [this.player];
     } else {
