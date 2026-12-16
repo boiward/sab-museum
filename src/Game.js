@@ -54,6 +54,19 @@ export class Game {
     this.network      = new Network();
     this.remotePlayer = null;   // Character instance for the partner
     this._netTimer    = 0;      // throttle sends to ~20 Hz
+
+    // Keyboard movement & interaction
+    this._keys               = new Set();
+    this._dirTieBreaker      = 0;
+    this._pendingPaintingId  = null;
+    this._minimapOpen        = true;
+
+    // Artwork discovery progress
+    this._visited = new Set();
+    try {
+      const saved = JSON.parse(localStorage.getItem('sab-museum-visited') || '[]');
+      if (Array.isArray(saved)) this._visited = new Set(saved);
+    } catch { /* ignore corrupt storage */ }
   }
 
   // ── Init ───────────────────────────────────────────────────────────────────
@@ -77,11 +90,22 @@ export class Game {
     this.audio.register('exterior', './assets/audio/BeeGeesHowDeepIsYourLove.mp3');
     this.audio.register('museum',   './assets/audio/Bonsai.mp3');
 
+    // Artwork discovery callback
+    this.photoViewer.onShow = (artwork) => {
+      if (!artwork?.id) return;
+      this._visited.add(artwork.id);
+      try {
+        localStorage.setItem('sab-museum-visited', JSON.stringify([...this._visited]));
+      } catch { /* storage may be unavailable */ }
+      this._updateDiscoveryHUD();
+    };
+
     // Start in the exterior zone (game runs in background while selector shows)
     this._enterZone('exterior');
 
     this._bindEvents();
     this._buildEmojiPicker();
+    this._updateDiscoveryHUD();
     this._loop(performance.now());
 
     // Show character selector on top
@@ -244,6 +268,8 @@ export class Game {
     // Build map from zone grid
     const { map, treeObjects } = this.zoneManager.buildMap(zone);
     this.map = map;
+    this.renderer.setMap(map);
+    this.renderer.setAmbient(zoneId === 'exterior' ? 'exterior' : 'museum');
 
     // Load objects (trees auto-generated + explicit objects)
     this.objectManager.loadFromZone([...treeObjects, ...zone.objects]);
@@ -254,6 +280,9 @@ export class Game {
     // Determine spawn position
     const sx = spawnX ?? zone.playerStart.x;
     const sy = spawnY ?? zone.playerStart.y;
+
+    this._pendingPaintingId = null;
+    this._keys.clear();
 
     // Create or reposition player
     if (!this.player) {
@@ -274,8 +303,12 @@ export class Game {
     }
 
     // Snap camera instantly (no lerp on zone transition)
-    this.camera.snapTo(sx, sy, this.canvas.width, this.canvas.height);
+    this.camera.snapTo(sx, sy, this.renderer.width, this.renderer.height);
     this.player.snapToGrid(); // world-space, no camera arg needed
+
+    // Transition fade + zone banner
+    this.renderer.triggerFade();
+    this._showZoneBanner(zone.name);
 
     // Update HUD zone name
     const nameEl = document.getElementById('zone-name');
@@ -286,6 +319,36 @@ export class Game {
 
     // Brief guard so rapid portal re-entry doesn't trigger twice
     setTimeout(() => { this._transitioning = false; }, 600);
+  }
+
+  // ── Discovery UI ───────────────────────────────────────────────────────────
+
+  _updateDiscoveryHUD() {
+    const el = document.getElementById('art-count');
+    if (!el) return;
+    const total = this._artworks.size;
+    el.textContent = `🖼 ${this._visited.size}/${total}`;
+
+    if (total > 0 && this._visited.size >= total && !this._completedShown) {
+      this._completedShown = true;
+      const banner = document.getElementById('zone-banner');
+      if (banner) {
+        banner.textContent = '✨ Has descubierto todas las obras del museo ✨';
+        banner.classList.remove('visible');
+        void banner.offsetWidth;
+        banner.classList.add('visible');
+      }
+    }
+  }
+
+  _showZoneBanner(text) {
+    const banner = document.getElementById('zone-banner');
+    if (!banner) return;
+    banner.textContent = text;
+    banner.classList.remove('visible');
+    // Force reflow so the animation restarts on consecutive zone changes
+    void banner.offsetWidth;
+    banner.classList.add('visible');
   }
 
   // ── Artwork loading ────────────────────────────────────────────────────────
@@ -340,7 +403,7 @@ export class Game {
       this.renderer.resize();
       this.camera.onResize(
         this.player.gx, this.player.gy,
-        this.canvas.width, this.canvas.height,
+        this.renderer.width, this.renderer.height,
       );
     });
 
@@ -352,13 +415,21 @@ export class Game {
       const my   = e.clientY - rect.top;
       const grid = screenToGrid(mx, my, this.camera.offsetX, this.camera.offsetY);
 
-      // Try interaction first (double-click equivalent — single click opens nearby paintings)
-      const interacted = this.interactionSystem.tryInteractAt(grid.x, grid.y);
-      if (interacted) return;
+      // Clicking a painting opens it if nearby, otherwise walks over and opens it
+      const painting = this.interactionSystem.paintingAt(grid.x, grid.y);
+      if (painting) {
+        if (this._isNearPainting(painting)) {
+          this.interactionSystem.openPaintingById(painting.id);
+        } else {
+          this._walkToPainting(painting);
+        }
+        return;
+      }
 
       // Otherwise move player
       if (!this.map.isWalkable(grid.x, grid.y)) return;
 
+      this._pendingPaintingId = null;
       this.cursor = { x: grid.x, y: grid.y, alpha: 1 };
       this.player.moveTo(grid.x, grid.y, this.map);
     });
@@ -372,9 +443,28 @@ export class Game {
       if (coordEl) coordEl.textContent = `(${grid.x}, ${grid.y})`;
     });
 
-    // E key = interact | Q/Tab = emoji picker | Escape = cerrar picker
+    // ── Keyboard: WASD / arrows move · E interact · Q/Tab emoji · Esc close ──
+    const MOVE_CODES = new Set([
+      'KeyW', 'KeyA', 'KeyS', 'KeyD',
+      'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+    ]);
+
     window.addEventListener('keydown', (e) => {
       if (!this._characterSelected) return;
+      if (e.target instanceof HTMLInputElement) return;
+      if (this.photoViewer.isOpen) return;
+
+      if (MOVE_CODES.has(e.code)) {
+        e.preventDefault();
+        if (!this._keys.has(e.code)) {
+          this._keys.add(e.code);
+          // Manual movement cancels click-path and pending painting approach
+          this.player.path = [];
+          this.player.moving = false;
+          this._pendingPaintingId = null;
+        }
+        return;
+      }
 
       if (e.key === 'q' || e.key === 'Q' || e.key === 'Tab') {
         e.preventDefault();
@@ -388,9 +478,22 @@ export class Game {
         return;
       }
 
+      if (e.key === 'm' || e.key === 'M') {
+        this._minimapOpen = !this._minimapOpen;
+        return;
+      }
+
       if (e.key === 'e' || e.key === 'E') {
         this.interactionSystem.interactWithNearest();
       }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      this._keys.delete(e.code);
+    });
+
+    window.addEventListener('blur', () => {
+      this._keys.clear();
     });
 
     // Controles de volumen
@@ -477,10 +580,13 @@ export class Game {
   _update(dt) {
     this.camera.follow(
       this.player.gx, this.player.gy,
-      this.canvas.width, this.canvas.height,
+      this.renderer.width, this.renderer.height,
     );
     this.camera.update(dt);
     this.renderer.tick(dt);
+
+    // Keyboard movement (one tile step at a time, continuous while held)
+    this._handleKeyboardMovement();
 
     // Enviar posición propia ~20 veces/segundo
     if (this._characterSelected) {
@@ -517,9 +623,93 @@ export class Game {
     // Interaction proximity
     this.interactionSystem.update(this.player.gx, this.player.gy);
 
+    // Arrived at a painting we were walking towards → open it
+    if (this._pendingPaintingId && !this.player.moving) {
+      const painting = this.objectManager.getById(this._pendingPaintingId);
+      this._pendingPaintingId = null;
+      if (painting && this._isNearPainting(painting) && !this.photoViewer.isOpen) {
+        this.interactionSystem.openPaintingById(painting.id);
+      }
+    }
+
     // Fade cursor
     if (this.cursor.alpha > 0) {
       this.cursor.alpha = Math.max(0, this.cursor.alpha - dt * 2);
+    }
+  }
+
+  // ── Movement helpers ───────────────────────────────────────────────────────
+
+  _isNearPainting(painting) {
+    return Math.max(
+      Math.abs(painting.gx - this.player.gx),
+      Math.abs(painting.gy - this.player.gy),
+    ) <= 1;
+  }
+
+  _walkToPainting(painting) {
+    if (!this.map) return;
+    let best = null;
+    let bestDist = Infinity;
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const tx = painting.gx + dx;
+        const ty = painting.gy + dy;
+        if (!this.map.isWalkable(tx, ty)) continue;
+        const dist = Math.abs(tx - this.player.gx) + Math.abs(ty - this.player.gy);
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = { x: tx, y: ty };
+        }
+      }
+    }
+    if (!best) return;
+    this._pendingPaintingId = painting.id;
+    this.cursor = { x: best.x, y: best.y, alpha: 1 };
+    this.player.moveTo(best.x, best.y, this.map);
+  }
+
+  _handleKeyboardMovement() {
+    if (!this.player || this.photoViewer.isOpen || this._keys.size === 0) return;
+    if (this.player.moving) return; // finish current tile step first
+
+    // Desired direction in screen space
+    let vx = 0, vy = 0;
+    if (this._keys.has('KeyW') || this._keys.has('ArrowUp'))    vy -= 1;
+    if (this._keys.has('KeyS') || this._keys.has('ArrowDown'))  vy += 1;
+    if (this._keys.has('KeyA') || this._keys.has('ArrowLeft'))  vx -= 1;
+    if (this._keys.has('KeyD') || this._keys.has('ArrowRight')) vx += 1;
+    if (vx === 0 && vy === 0) return;
+
+    // Candidate adjacent tiles; screen-space deltas for each grid step
+    const candidates = [
+      { dgx: -1, dgy:  0, sx: -32, sy: -16 }, // up-left
+      { dgx:  0, dgy: -1, sx:  32, sy: -16 }, // up-right
+      { dgx:  1, dgy:  0, sx:  32, sy:  16 }, // down-right
+      { dgx:  0, dgy:  1, sx: -32, sy:  16 }, // down-left
+    ];
+
+    const scored = candidates
+      .map(c => ({ ...c, score: c.sx * vx + c.sy * vy }))
+      .filter(c => c.score > 0)
+      .sort((a, b) => b.score - a.score);
+    if (scored.length === 0) return;
+
+    const maxScore = scored[0].score;
+    const best = scored.filter(c => c.score === maxScore);
+    // When two iso directions tie (single cardinal key), alternate between
+    // them so holding the key walks in a straight line on screen.
+    const ordered = best.length > 1
+      ? [best[this._dirTieBreaker++ % best.length], ...best.filter((_, i) => i !== (this._dirTieBreaker - 1) % best.length)]
+      : best;
+
+    for (const c of [...ordered, ...scored.filter(c => c.score < maxScore)]) {
+      const nx = this.player.gx + c.dgx;
+      const ny = this.player.gy + c.dgy;
+      if (!this.map.isWalkable(nx, ny)) continue;
+      this.player.path   = [{ x: nx, y: ny }];
+      this.player.moving = true;
+      return;
     }
   }
 
@@ -540,6 +730,11 @@ export class Game {
       this.camera,
       this.interactionSystem,
     );
+    if (this._minimapOpen && this._characterSelected) {
+      this.renderer.drawMinimap(this.map, this.player, this.remotePlayer);
+    }
+    this.renderer.drawAtmosphere();
+    this.renderer.drawFade();
   }
 
   // ── Public API ─────────────────────────────────────────────────────────────

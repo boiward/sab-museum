@@ -12,7 +12,9 @@ export class PhotoViewer {
     this._author  = document.getElementById('photo-author');
     this._desc    = document.getElementById('photo-description');
     this._close   = document.getElementById('photo-close');
+    this._placeholder = document.getElementById('photo-placeholder');
     this.isOpen   = false;
+    this.onShow   = null; // optional callback(artwork)
 
     this._close.addEventListener('click', () => this.hide());
 
@@ -34,17 +36,23 @@ export class PhotoViewer {
       : '';
     this._desc.textContent   = artwork.description ?? '';
 
-    // Set image; use placeholder text if no image yet
+    // Set image; use placeholder if no image yet
     if (artwork.image) {
       this._img.src        = artwork.image;
       this._img.alt        = artwork.title ?? '';
       this._img.style.display = 'block';
+      if (this._placeholder) this._placeholder.style.display = 'none';
     } else {
       this._img.style.display = 'none';
+      if (this._placeholder) this._placeholder.style.display = 'flex';
     }
 
     this._overlay.classList.add('visible');
     this.isOpen = true;
+    this.onShow?.(artwork);
+
+    // Move focus into the dialog for keyboard users
+    setTimeout(() => this._close?.focus(), 30);
   }
 
   hide() {

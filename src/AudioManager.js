@@ -15,6 +15,7 @@ export class AudioManager {
     this._volume       = 0.1;
     this._muted        = false;
     this._fadeDuration = 1500; // ms
+    this._fadeTimers   = new Map(); // audio -> interval id
   }
 
   /** Registra una pista de audio para una zona. Llama antes de switchTo(). */
@@ -48,6 +49,10 @@ export class AudioManager {
 
   /** Fade suave de volumen. onComplete se llama cuando termina. */
   _fadeTo(audio, targetVol, onComplete) {
+    // Cancel any previous fade running on this track so intervals never pile up
+    const prevTimer = this._fadeTimers.get(audio);
+    if (prevTimer) clearInterval(prevTimer);
+
     const steps    = 30;
     const interval = this._fadeDuration / steps;
     const delta    = (targetVol - audio.volume) / steps;
@@ -58,10 +63,12 @@ export class AudioManager {
       count++;
       if (count >= steps) {
         clearInterval(timer);
+        this._fadeTimers.delete(audio);
         audio.volume = targetVol;
         onComplete?.();
       }
     }, interval);
+    this._fadeTimers.set(audio, timer);
   }
 
   /** Ajusta el volumen (0..1). */

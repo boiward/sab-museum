@@ -19,12 +19,14 @@ export class ObjectManager {
   constructor() {
     this._byId   = new Map(); // id -> object
     this._byTile = new Map(); // 'gx,gy' -> id
+    this._sorted = null;      // cached back-to-front order
   }
 
   add(obj) {
     if (this._byId.has(obj.id)) this.remove(obj.id);
     this._byId.set(obj.id, { ...obj });
     this._byTile.set(`${obj.gx},${obj.gy}`, obj.id);
+    this._sorted = null;
     return this._byId.get(obj.id);
   }
 
@@ -33,6 +35,7 @@ export class ObjectManager {
     if (!obj) return;
     this._byTile.delete(`${obj.gx},${obj.gy}`);
     this._byId.delete(id);
+    this._sorted = null;
   }
 
   getById(id)    { return this._byId.get(id) ?? null; }
@@ -42,14 +45,18 @@ export class ObjectManager {
     return id ? this._byId.get(id) : null;
   }
 
-  /** Returns objects sorted back-to-front for painter's algorithm. */
+  /** Returns objects sorted back-to-front for painter's algorithm (cached). */
   allSorted() {
-    return [...this._byId.values()].sort((a, b) => (a.gx + a.gy) - (b.gx + b.gy));
+    if (!this._sorted) {
+      this._sorted = [...this._byId.values()].sort((a, b) => (a.gx + a.gy) - (b.gx + b.gy));
+    }
+    return this._sorted;
   }
 
   clear() {
     this._byId.clear();
     this._byTile.clear();
+    this._sorted = null;
   }
 
   /**

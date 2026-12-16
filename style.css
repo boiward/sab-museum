@@ -10,12 +10,16 @@ body {
   overflow: hidden;
   font-family: 'Segoe UI', system-ui, sans-serif;
   transition: background-color 0.8s ease;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 /* ── Canvas ──────────────────────────────────────────────────────────────── */
 #canvas {
   display: block;
   cursor: pointer;
+  width: 100vw;
+  height: 100vh;
 }
 
 /* ── HUD toolbar ─────────────────────────────────────────────────────────── */
@@ -31,13 +35,25 @@ body {
 #toolbar {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
   padding: 10px 20px;
-  background: rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(8px);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  background: linear-gradient(rgba(8, 8, 12, 0.68), rgba(8, 8, 12, 0.42));
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid rgba(200, 168, 48, 0.18);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.28);
   color: #d0e8ff;
   font-size: 13px;
+  pointer-events: none;
+}
+
+.hud-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(200, 168, 48, 0.12);
+  border: 1px solid rgba(200, 168, 48, 0.25);
+  color: #e8d8b0;
+  font-size: 12px;
+  white-space: nowrap;
 }
 
 #museum-title {
@@ -165,7 +181,15 @@ body {
 
 .char-preview-canvas {
   display: block;
-  image-rendering: pixelated;
+  width: 110px;
+  height: 160px;
+  filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.35));
+  transition: transform 0.25s ease;
+}
+
+.char-card:hover .char-preview-canvas,
+.char-card:focus-visible .char-preview-canvas {
+  transform: translateY(-2px) scale(1.04);
 }
 
 .char-card-name {
@@ -376,4 +400,112 @@ body {
   font-size: 14px;
   color: rgba(255, 255, 255, 0.55);
   line-height: 1.6;
+}
+
+#photo-placeholder {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 220px;
+  color: rgba(200, 168, 48, 0.55);
+  font-size: 42px;
+  letter-spacing: 0.2em;
+  background:
+    radial-gradient(circle at 50% 40%, rgba(200, 168, 48, 0.12), transparent 65%),
+    linear-gradient(135deg, #14100c, #1f1810);
+}
+
+#photo-placeholder span {
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.35);
+}
+
+/* ── Controls legend ─────────────────────────────────────────────────────── */
+#controls-hint {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(8, 8, 12, 0.5);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 11px;
+  line-height: 1.4;
+  pointer-events: none;
+  transition: opacity 0.4s ease;
+}
+
+#controls-hint kbd {
+  display: inline-block;
+  min-width: 17px;
+  padding: 1px 4px;
+  margin: 0 1px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #e8d8b0;
+  font-family: inherit;
+  font-size: 10px;
+  text-align: center;
+}
+
+/* ── Zone banner ─────────────────────────────────────────────────────────── */
+#zone-banner {
+  position: fixed;
+  top: 22%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  padding: 10px 34px;
+  border-radius: 999px;
+  background: rgba(8, 8, 12, 0.72);
+  border: 1px solid rgba(200, 168, 48, 0.4);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+  color: #f0e2b8;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+}
+
+#zone-banner.visible {
+  animation: zone-banner 2.6s ease both;
+}
+
+@keyframes zone-banner {
+  0%   { opacity: 0; translate: 0 10px; scale: 0.96; }
+  14%  { opacity: 1; translate: 0 0;    scale: 1;    }
+  78%  { opacity: 1; translate: 0 0;    scale: 1;    }
+  100% { opacity: 0; translate: 0 -8px; scale: 1;    }
+}
+
+/* ── Mobile / small screens ──────────────────────────────────────────────── */
+@media (max-width: 640px) {
+  #toolbar {
+    gap: 8px;
+    padding: 8px 12px;
+    font-size: 12px;
+    flex-wrap: wrap;
+  }
+  #zone-name { font-size: 11px; }
+  .coords-display { display: none; }
+  #controls-hint { display: none; }
+  #char-cards { gap: 14px; }
+  .char-card { padding: 16px 16px 14px; }
+  #photo-card { width: 94vw; }
+  #zone-banner { font-size: 13px; padding: 8px 20px; max-width: 90vw; white-space: normal; text-align: center; }
 }

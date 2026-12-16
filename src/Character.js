@@ -100,12 +100,7 @@ export class Character {
       this.sy += (moveY / dist) * speed * dt;
     }
 
-    // Walk animation
-    this.walkTimer += dt;
-    if (this.walkTimer > 0.15) {
-      this.walkTimer = 0;
-      this.walkFrame = (this.walkFrame + 1) % 4;
-    }
-
+    // Walk animation — continuous phase so limbs/bob move smoothly
+    this.walkFrame += dt * 6.5;
   }
 }

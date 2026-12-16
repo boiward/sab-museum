@@ -32,7 +32,9 @@ export class InteractionSystem {
     if (found !== this._nearPainting) {
       this._nearPainting = found;
       if (found) {
-        this._hintEl.textContent = '[ E ]  Ver obra';
+        const art   = this._artworks?.get(found.artworkId);
+        const title = art?.title ? ` · ${art.title}` : '';
+        this._hintEl.textContent = `[ E ]  Ver obra${title}`;
         this._hintEl.classList.add('visible');
       } else {
         this._hintEl.classList.remove('visible');
@@ -46,20 +48,43 @@ export class InteractionSystem {
     this._openPainting(this._nearPainting);
   }
 
+  /** Returns the painting object at/near a tile (or null). */
+  paintingAt(gx, gy) {
+    for (let dy = -RADIUS; dy <= RADIUS; dy++) {
+      for (let dx = -RADIUS; dx <= RADIUS; dx++) {
+        const obj = this._objects.getAt(gx + dx, gy + dy);
+        if (obj?.type === 'painting') return obj;
+      }
+    }
+    return null;
+  }
+
+  /** Returns the painting adjacent to the player, if any. */
+  paintingNear(playerGx, playerGy) {
+    return this.paintingAt(playerGx, playerGy);
+  }
+
+  /** Opens a painting by its object id. */
+  openPaintingById(id) {
+    for (const obj of this._objects.allSorted()) {
+      if (obj.id === id && obj.type === 'painting') {
+        this._openPainting(obj);
+        return true;
+      }
+    }
+    return false;
+  }
+
   /**
    * Call when the player clicks on a tile (gx, gy).
    * If a painting is within radius of the click, opens it.
    * Returns true if an interaction was triggered.
    */
   tryInteractAt(gx, gy) {
-    for (let dy = -RADIUS; dy <= RADIUS; dy++) {
-      for (let dx = -RADIUS; dx <= RADIUS; dx++) {
-        const obj = this._objects.getAt(gx + dx, gy + dy);
-        if (obj?.type === 'painting') {
-          this._openPainting(obj);
-          return true;
-        }
-      }
+    const painting = this.paintingAt(gx, gy);
+    if (painting) {
+      this._openPainting(painting);
+      return true;
     }
     return false;
   }

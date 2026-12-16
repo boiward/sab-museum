@@ -52,59 +52,278 @@ const TILE_COLORS = {
 };
 
 const TILE_DEPTH = 8; // pixel height of the side depth faces
+const WALL_HEIGHT = 34; // raised height in pixels for wall tiles
+
+/** Darken/lighten a #rrggbb colour by amount (-60..60). */
+function shade(hex, amt) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = Math.max(0, Math.min(255, ((n >> 16) & 255) + amt));
+  const g = Math.max(0, Math.min(255, ((n >> 8)  & 255) + amt));
+  const b = Math.max(0, Math.min(255, ( n        & 255) + amt));
+  return `rgb(${r},${g},${b})`;
+}
+
+function tileRand(gx, gy) {
+  let seed = ((gx * 73856093) ^ (gy * 19349663)) >>> 0;
+  return () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+}
 
 export class Renderer {
   constructor(canvas) {
     this.canvas = canvas;
     this.ctx    = canvas.getContext('2d');
     this._time  = 0; // animation clock
+    this.width  = window.innerWidth;
+    this.height = window.innerHeight;
+
+    // Static map pre-render cache: { map, canvas, minX, minY }
+    this._mapCache = null;
+    this._fade      = 0;      // zone transition fade (1 → 0)
+    this._ambient   = 'exterior';
   }
 
   // ── Frame lifecycle ────────────────────────────────────────────────────────
 
   resize() {
-    this.canvas.width  = window.innerWidth;
-    this.canvas.height = window.innerHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.width  = window.innerWidth;
+    this.height = window.innerHeight;
+    this.canvas.width  = Math.round(this.width  * dpr);
+    this.canvas.height = Math.round(this.height * dpr);
+    this.canvas.style.width  = `${this.width}px`;
+    this.canvas.style.height = `${this.height}px`;
+    // Draw everything in CSS pixels; the transform handles HiDPI sharpness.
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.ctx.imageSmoothingEnabled = true;
+    this._vignette = null;
   }
 
   clear(bgColor = '#0d1f0d') {
     this.ctx.fillStyle = bgColor;
-    this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    this.ctx.fillRect(0, 0, this.width, this.height);
   }
 
-  tick(dt) { this._time += dt; }
+  tick(dt) {
+    this._time += dt;
+    if (this._fade > 0) this._fade = Math.max(0, this._fade - dt * 1.7);
+  }
+
+  triggerFade()  { this._fade = 1; }
+  setAmbient(a)  { this._ambient = a; }
 
   // ── Map ────────────────────────────────────────────────────────────────────
 
+  /** Pre-render the static tile grid of a zone into an offscreen canvas. */
+  setMap(map) {
+    if (!map) { this._mapCache = null; return; }
+    if (this._mapCache?.map === map) return;
+
+    const hw   = TILE_W / 2;
+    const minX = -(map.rows - 1) * hw - hw;
+    const maxX =  (map.cols - 1) * hw + hw;
+    const minY = -WALL_HEIGHT - 16;
+    const maxY =  (map.cols + map.rows - 2) * (TILE_H / 2) + TILE_H + TILE_DEPTH + 16;
+    const off  = document.createElement('canvas');
+    off.width  = maxX - minX;
+    off.height = maxY - minY;
+    const octx = off.getContext('2d');
+
+    // Painter's order: back-to-front by (gx + gy)
+    const tiles = [];
+    for (let gy = 0; gy < map.rows; gy++) {
+      for (let gx = 0; gx < map.cols; gx++) tiles.push([gx, gy]);
+    }
+    tiles.sort((a, b) => (a[0] + a[1]) - (b[0] + b[1]));
+
+    for (const [gx, gy] of tiles) {
+      const tile = map.getTile(gx, gy);
+      if (!tile) continue;
+      const x = (gx - gy) * hw - minX;
+      const y = (gx + gy) * (TILE_H / 2) - minY;
+      this._drawTileStatic(octx, x, y, tile.type, gx, gy);
+    }
+
+    this._mapCache = { map, canvas: off, minX, minY };
+    this._buildMinimap(map);
+  }
+
+  /** Tiny isometric overview of the current zone for the minimap HUD. */
+  _buildMinimap(map) {
+    const s    = 0.12;
+    const mw   = TILE_W * s, mh = TILE_H * s;
+    const hw   = mw / 2, hh = mh / 2;
+    const pad  = 8;
+    const minX = -(map.rows - 1) * hw - hw;
+    const maxX =  (map.cols - 1) * hw + hw;
+    const minY = -(map.rows - 1) * hh * 0 - hh;
+    const maxY =  (map.cols + map.rows - 2) * hh + mh + hh;
+    const off  = document.createElement('canvas');
+    off.width  = Math.ceil(maxX - minX + pad * 2);
+    off.height = Math.ceil(maxY - minY + pad * 2);
+    const octx = off.getContext('2d');
+
+    const tiles = [];
+    for (let gy = 0; gy < map.rows; gy++)
+      for (let gx = 0; gx < map.cols; gx++) tiles.push([gx, gy]);
+    tiles.sort((a, b) => (a[0] + a[1]) - (b[0] + b[1]));
+
+    for (const [gx, gy] of tiles) {
+      const tile = map.getTile(gx, gy);
+      if (!tile) continue;
+      const colors = TILE_COLORS[tile.type] ?? TILE_COLORS.grass;
+      const x = (gx - gy) * hw - minX + pad;
+      const y = (gx + gy) * hh - minY + pad;
+      octx.beginPath();
+      octx.moveTo(x, y - hh);
+      octx.lineTo(x + hw, y);
+      octx.lineTo(x, y + hh);
+      octx.lineTo(x - hw, y);
+      octx.closePath();
+      octx.fillStyle = tile.type === 'wall' || tile.type === 'museumwall'
+        ? shade(colors.top, 35)
+        : colors.top;
+      octx.fill();
+    }
+
+    this._miniCache = { map, canvas: off, minX: minX - pad, minY: minY - pad, hw, hh };
+  }
+
+  /** Draw the minimap in the top-right corner, with player & partner dots. */
+  drawMinimap(map, player, remote) {
+    if (!this._miniCache || this._miniCache.map !== map) return;
+    const { canvas: mini, minX, minY, hw, hh } = this._miniCache;
+    const ctx  = this.ctx;
+    const pad  = 10;
+    const panelW = mini.width + pad * 2;
+    const panelH = mini.height + pad * 2;
+    const px = this.width - panelW - 16;
+    const py = 62;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(8, 8, 12, 0.62)';
+    ctx.strokeStyle = 'rgba(200, 168, 48, 0.28)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(px, py, panelW, panelH, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.drawImage(mini, px + pad, py + pad);
+
+    const dot = (gx, gy, color, radius) => {
+      const x = px + pad + (gx - gy) * hw - minX;
+      const y = py + pad + (gx + gy) * hh - minY;
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    };
+
+    if (remote) dot(remote.gx, remote.gy, '#ff8a7a', 3);
+    dot(player.gx, player.gy, '#ffd75e', 3.6);
+    ctx.restore();
+  }
+
   drawMap(map, camera) {
+    if (this._mapCache?.map !== map) this.setMap(map);
+    if (!this._mapCache) return;
+    const { canvas, minX, minY } = this._mapCache;
+    this.ctx.drawImage(canvas, camera.offsetX + minX, camera.offsetY + minY);
+    this._drawWaterShimmer(map, camera);
+  }
+
+  /** Subtle animated sparkles over water tiles. */
+  _drawWaterShimmer(map, camera) {
     const ctx = this.ctx;
+    const t   = this._time;
     for (let gy = 0; gy < map.rows; gy++) {
       for (let gx = 0; gx < map.cols; gx++) {
-        const tile     = map.getTile(gx, gy);
+        if (map.getTile(gx, gy)?.type !== 'water') continue;
         const { x, y } = gridToScreen(gx, gy, camera.offsetX, camera.offsetY);
-        const colors   = TILE_COLORS[tile.type] ?? TILE_COLORS.grass;
-        this._drawTile(ctx, x, y, colors);
+        if (x < -TILE_W || x > this.width + TILE_W || y < -TILE_H || y > this.height + TILE_H) continue;
+        const phase = (gx * 1.7 + gy * 2.3);
+        const a     = 0.10 + 0.08 * Math.sin(t * 1.8 + phase);
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.strokeStyle = '#bfe6ff';
+        ctx.lineWidth   = 1;
+        ctx.beginPath();
+        ctx.ellipse(x + Math.sin(t * 0.7 + phase) * 6, y + TILE_H / 2,
+                    14, 4, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
       }
     }
   }
 
-  _drawTile(ctx, cx, cy, colors) {
+  _drawTileStatic(ctx, cx, cy, type, gx, gy) {
+    const colors = TILE_COLORS[type] ?? TILE_COLORS.grass;
     const hw = TILE_W / 2;
     const hh = TILE_H / 2;
-    const d  = TILE_DEPTH;
+    const rand = tileRand(gx, gy);
 
-    // Top face (diamond)
-    ctx.beginPath();
-    ctx.moveTo(cx,      cy);
-    ctx.lineTo(cx + hw, cy + hh);
-    ctx.lineTo(cx,      cy + TILE_H);
-    ctx.lineTo(cx - hw, cy + hh);
-    ctx.closePath();
-    ctx.fillStyle   = colors.top;
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(0,0,0,0.18)';
-    ctx.lineWidth   = 0.5;
-    ctx.stroke();
+    const isWall = type === 'wall' || type === 'museumwall';
+
+    if (isWall) {
+      const h = type === 'museumwall' ? WALL_HEIGHT : WALL_HEIGHT + 4;
+      const topY = cy - h;
+      const v = Math.round((rand() - 0.5) * 10);
+
+      // Left side face (seamlessly meets the base tile)
+      ctx.beginPath();
+      ctx.moveTo(cx - hw, topY + hh);
+      ctx.lineTo(cx,      topY + TILE_H);
+      ctx.lineTo(cx,      cy + TILE_H);
+      ctx.lineTo(cx - hw, cy + hh);
+      ctx.closePath();
+      ctx.fillStyle = colors.left;
+      ctx.fill();
+
+      // Right side face
+      ctx.beginPath();
+      ctx.moveTo(cx,      topY + TILE_H);
+      ctx.lineTo(cx + hw, topY + hh);
+      ctx.lineTo(cx + hw, cy + hh);
+      ctx.lineTo(cx,      cy + TILE_H);
+      ctx.closePath();
+      ctx.fillStyle = colors.right;
+      ctx.fill();
+
+      // Face shading lines (stone blocks)
+      ctx.strokeStyle = 'rgba(0,0,0,0.12)';
+      ctx.lineWidth = 0.7;
+      for (let k = 1; k <= 2; k++) {
+        const yy = topY + k * (h / 3);
+        ctx.beginPath();
+        ctx.moveTo(cx - hw, yy + hh);
+        ctx.lineTo(cx,      yy + TILE_H);
+        ctx.lineTo(cx + hw, yy + hh);
+        ctx.stroke();
+      }
+
+      // Top face
+      ctx.beginPath();
+      ctx.moveTo(cx,      topY);
+      ctx.lineTo(cx + hw, topY + hh);
+      ctx.lineTo(cx,      topY + TILE_H);
+      ctx.lineTo(cx - hw, topY + hh);
+      ctx.closePath();
+      ctx.fillStyle = shade(colors.top, v + 14);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+      return;
+    }
+
+    const v = Math.round((rand() - 0.5) * 12);
+    const d = TILE_DEPTH;
 
     // Left side face
     ctx.beginPath();
@@ -125,6 +344,81 @@ export class Renderer {
     ctx.closePath();
     ctx.fillStyle = colors.right;
     ctx.fill();
+
+    // Top face (diamond)
+    ctx.beginPath();
+    ctx.moveTo(cx,      cy);
+    ctx.lineTo(cx + hw, cy + hh);
+    ctx.lineTo(cx,      cy + TILE_H);
+    ctx.lineTo(cx - hw, cy + hh);
+    ctx.closePath();
+    ctx.fillStyle   = shade(colors.top, v);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.15)';
+    ctx.lineWidth   = 0.5;
+    ctx.stroke();
+
+    // ── Per-type surface detail ───────────────────────────────────────────
+    if (type === 'grass' || type === 'flower') {
+      const n = type === 'flower' ? 3 : 5;
+      for (let i = 0; i < n; i++) {
+        const rx = (rand() - 0.5) * 42;
+        const ry = (rand() - 0.5) * 20;
+        if (type === 'flower' && i < 2) {
+          ctx.fillStyle = i === 0 ? '#f0d060' : '#e88aa8';
+          ctx.beginPath();
+          ctx.arc(cx + rx, cy + hh + ry, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.strokeStyle = `rgba(${40 + Math.floor(rand() * 40)}, ${110 + Math.floor(rand() * 50)}, 30, 0.35)`;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(cx + rx, cy + hh + ry);
+          ctx.lineTo(cx + rx + (rand() - 0.5) * 4, cy + hh + ry - 4);
+          ctx.stroke();
+        }
+      }
+    } else if (type === 'path' || type === 'entrance') {
+      for (let i = 0; i < 4; i++) {
+        const rx = (rand() - 0.5) * 44;
+        const ry = (rand() - 0.5) * 22;
+        ctx.fillStyle = type === 'entrance' ? 'rgba(255,240,180,0.25)' : 'rgba(255,255,255,0.10)';
+        ctx.beginPath();
+        ctx.ellipse(cx + rx, cy + hh + ry, 3, 1.6, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (type === 'water') {
+      ctx.strokeStyle = 'rgba(180,225,255,0.18)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(cx - 8, cy + hh - 2, 12, 4, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(cx + 10, cy + hh + 5, 9, 3, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (type === 'marble') {
+      ctx.strokeStyle = 'rgba(150,130,110,0.20)';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(cx - 18 + rand() * 10, cy + hh - 6);
+      ctx.quadraticCurveTo(cx - 2, cy + hh + (rand() - 0.5) * 12, cx + 16, cy + hh + 6);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+      ctx.beginPath();
+      ctx.moveTo(cx - 10, cy + hh + 7);
+      ctx.lineTo(cx + 12, cy + hh - 5);
+      ctx.stroke();
+    } else if (type === 'carpet') {
+      ctx.strokeStyle = 'rgba(255,210,120,0.16)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + 6);
+      ctx.lineTo(cx + 12, cy + hh);
+      ctx.lineTo(cx, cy + TILE_H - 6);
+      ctx.lineTo(cx - 12, cy + hh);
+      ctx.closePath();
+      ctx.stroke();
+    }
   }
 
   // ── Objects & Characters (depth-sorted together) ───────────────────────────
@@ -205,32 +499,51 @@ export class Renderer {
   }
 
   _drawTree(ctx, sx, sy) {
-    // Trunk
-    ctx.fillStyle = '#5a3a1a';
-    ctx.fillRect(sx - 4, sy - 28, 8, 26);
+    // Ground shadow
+    ctx.beginPath();
+    ctx.ellipse(sx, sy + 1, 20, 8, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.fill();
+
+    // Trunk with gradient
+    const trunkGrad = ctx.createLinearGradient(sx - 4, sy, sx + 4, sy);
+    trunkGrad.addColorStop(0, '#3e2710');
+    trunkGrad.addColorStop(0.5, '#6a4520');
+    trunkGrad.addColorStop(1, '#4a2f14');
+    ctx.fillStyle = trunkGrad;
+    ctx.fillRect(sx - 4, sy - 28, 8, 28);
+
+    // Canopy sways gently in the wind
+    const sway = Math.sin(this._time * 1.1 + sx * 0.04 + sy * 0.02) * 2.2;
 
     // Dark shadow under canopy
     ctx.beginPath();
-    ctx.ellipse(sx, sy - 20, 18, 8, 0, 0, Math.PI * 2);
+    ctx.ellipse(sx + sway * 0.5, sy - 20, 18, 8, 0, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(0,0,0,0.25)';
     ctx.fill();
 
     // Lower canopy
     ctx.beginPath();
-    ctx.ellipse(sx, sy - 30, 20, 16, 0, 0, Math.PI * 2);
-    ctx.fillStyle = '#2a5a18';
+    ctx.ellipse(sx + sway, sy - 30, 21, 16, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#245214';
+    ctx.fill();
+
+    // Mid canopy
+    ctx.beginPath();
+    ctx.ellipse(sx - 5 + sway, sy - 38, 16, 13, -0.3, 0, Math.PI * 2);
+    ctx.fillStyle = '#357a1e';
     ctx.fill();
 
     // Upper canopy highlight
     ctx.beginPath();
-    ctx.ellipse(sx - 4, sy - 40, 14, 12, -0.3, 0, Math.PI * 2);
-    ctx.fillStyle = '#3a8020';
+    ctx.ellipse(sx - 4 + sway, sy - 45, 11, 9, -0.3, 0, Math.PI * 2);
+    ctx.fillStyle = '#4a9626';
     ctx.fill();
 
     // Top highlight
     ctx.beginPath();
-    ctx.ellipse(sx - 4, sy - 46, 8, 7, -0.3, 0, Math.PI * 2);
-    ctx.fillStyle = '#50aa2a';
+    ctx.ellipse(sx - 5 + sway, sy - 50, 6, 5, -0.3, 0, Math.PI * 2);
+    ctx.fillStyle = '#63b634';
     ctx.fill();
   }
 
@@ -286,16 +599,21 @@ export class Renderer {
     ctx.fillStyle = '#606878';
     ctx.fillRect(sx, sy - 44, 10, 3);
 
-    // Glow effect
+    // Warm glow (flickers softly)
+    const flicker = 0.85 + 0.15 * Math.sin(this._time * 3 + sx * 0.1);
+    const glow = ctx.createRadialGradient(sx + 10, sy - 44, 2, sx + 10, sy - 44, 34 * flicker);
+    glow.addColorStop(0, `rgba(255, 232, 140, ${0.32 * flicker})`);
+    glow.addColorStop(0.4, `rgba(255, 220, 120, ${0.12 * flicker})`);
+    glow.addColorStop(1, 'rgba(255, 220, 120, 0)');
     ctx.beginPath();
-    ctx.arc(sx + 10, sy - 44, 14, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255, 230, 120, 0.15)';
+    ctx.arc(sx + 10, sy - 44, 34 * flicker, 0, Math.PI * 2);
+    ctx.fillStyle = glow;
     ctx.fill();
 
     // Lamp head
     ctx.beginPath();
     ctx.arc(sx + 10, sy - 44, 7, 0, Math.PI * 2);
-    ctx.fillStyle = '#ffe880';
+    ctx.fillStyle = '#fff3b0';
     ctx.fill();
 
     // Lamp housing
@@ -348,78 +666,121 @@ export class Renderer {
   }
 
   _drawPainting(ctx, sx, sy, obj, highlighted) {
-    const fw = 44; // frame outer width
-    const fh = 36; // frame outer height
-    const fy = sy - 50; // vertical position (above tile center)
+    const fw = 46; // frame outer width
+    const fh = 38; // frame outer height
+    const fy = sy - 54; // vertical position (above tile center)
+    // Small horizontal offset based on wall-facing direction
+    const offX = obj.facing === 'sw' ? -5 : obj.facing === 'se' ? 5 : 0;
+    const px = sx + offX;
+
+    // Soft gallery spotlight behind the frame
+    const spot = ctx.createRadialGradient(px, fy + fh / 2, 4, px, fy + fh / 2, 52);
+    const spotA = highlighted ? 0.30 : 0.14;
+    spot.addColorStop(0, `rgba(255, 226, 150, ${spotA})`);
+    spot.addColorStop(1, 'rgba(255, 226, 150, 0)');
+    ctx.beginPath();
+    ctx.arc(px, fy + fh / 2, 52, 0, Math.PI * 2);
+    ctx.fillStyle = spot;
+    ctx.fill();
 
     // Drop shadow
     ctx.save();
-    ctx.shadowColor   = 'rgba(0,0,0,0.4)';
-    ctx.shadowBlur    = 8;
+    ctx.shadowColor   = 'rgba(0,0,0,0.45)';
+    ctx.shadowBlur    = 10;
     ctx.shadowOffsetX = 3;
-    ctx.shadowOffsetY = 3;
+    ctx.shadowOffsetY = 4;
 
-    // Outer frame (gold)
-    ctx.fillStyle = highlighted ? '#f0d060' : '#b8901e';
-    ctx.fillRect(sx - fw / 2 - 3, fy - 3, fw + 6, fh + 6);
-
+    // Outer frame (gold gradient)
+    const frameGrad = ctx.createLinearGradient(px - fw / 2 - 3, fy - 3, px + fw / 2 + 3, fy + fh + 3);
+    if (highlighted) {
+      frameGrad.addColorStop(0, '#ffe98a');
+      frameGrad.addColorStop(0.5, '#e6c04a');
+      frameGrad.addColorStop(1, '#b8901e');
+    } else {
+      frameGrad.addColorStop(0, '#d8b048');
+      frameGrad.addColorStop(0.5, '#b8901e');
+      frameGrad.addColorStop(1, '#7e5c12');
+    }
+    ctx.fillStyle = frameGrad;
+    ctx.fillRect(px - fw / 2 - 3, fy - 3, fw + 6, fh + 6);
     ctx.restore();
 
     // Inner frame bevel
-    ctx.fillStyle = '#8a6010';
-    ctx.fillRect(sx - fw / 2 - 1, fy - 1, fw + 2, fh + 2);
+    ctx.fillStyle = '#6e4d0c';
+    ctx.fillRect(px - fw / 2 - 1, fy - 1, fw + 2, fh + 2);
 
     // Canvas surface
     ctx.fillStyle = '#f0ebe0';
-    ctx.fillRect(sx - fw / 2, fy, fw, fh);
+    ctx.fillRect(px - fw / 2, fy, fw, fh);
 
     // Try to draw the cached image
     const img = obj._cachedImage;
     if (img && img.complete && img.naturalWidth > 0) {
       ctx.save();
       ctx.beginPath();
-      ctx.rect(sx - fw / 2, fy, fw, fh);
+      ctx.rect(px - fw / 2, fy, fw, fh);
       ctx.clip();
-      ctx.drawImage(img, sx - fw / 2, fy, fw, fh);
+      ctx.drawImage(img, px - fw / 2, fy, fw, fh);
       ctx.restore();
     } else {
-      // Placeholder — decorative stripes suggesting a painting
+      // Placeholder — decorative stripes suggesting an unknown artwork
       const stripeColors = ['#c8a060', '#a07840', '#806028', '#c8a060'];
       const sh = fh / stripeColors.length;
       stripeColors.forEach((color, i) => {
         ctx.fillStyle = color;
-        ctx.fillRect(sx - fw / 2, fy + i * sh, fw, sh);
+        ctx.fillRect(px - fw / 2, fy + i * sh, fw, sh);
       });
-      // "?" placeholder text
-      ctx.fillStyle   = 'rgba(255,255,255,0.5)';
+      ctx.fillStyle   = 'rgba(255,255,255,0.55)';
       ctx.font        = 'bold 16px monospace';
       ctx.textAlign   = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('?', sx, fy + fh / 2);
+      ctx.fillText('?', px, fy + fh / 2);
     }
+
+    // Glass sheen sweeping slowly across the canvas
+    const sheenX = px - fw / 2 + ((this._time * 14 + (obj.gx * 17 + obj.gy * 29)) % (fw + 24)) - 12;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(px - fw / 2, fy, fw, fh);
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+    ctx.lineWidth   = 6;
+    ctx.beginPath();
+    ctx.moveTo(sheenX, fy - 2);
+    ctx.lineTo(sheenX + 12, fy + fh + 2);
+    ctx.stroke();
+    ctx.restore();
 
     // Highlight ring when player is nearby
     if (highlighted) {
-      ctx.strokeStyle = '#f0e060';
+      ctx.strokeStyle = '#ffe98a';
       ctx.lineWidth   = 2.5;
-      ctx.strokeRect(sx - fw / 2 - 3, fy - 3, fw + 6, fh + 6);
+      ctx.strokeRect(px - fw / 2 - 4, fy - 4, fw + 8, fh + 8);
 
-      // Subtle pulsing glow
-      const glow = 0.3 + 0.2 * Math.sin(this._time * 4);
+      const glow = 0.35 + 0.25 * Math.sin(this._time * 4);
       ctx.strokeStyle = `rgba(255, 240, 80, ${glow})`;
       ctx.lineWidth   = 5;
-      ctx.strokeRect(sx - fw / 2 - 5, fy - 5, fw + 10, fh + 10);
+      ctx.strokeRect(px - fw / 2 - 6, fy - 6, fw + 12, fh + 12);
     }
 
-    // Small label number below frame
+    // Plaque with number below the frame
     if (obj.artworkId) {
       const num = obj.artworkId.replace(/\D/g, '');
       if (num) {
-        ctx.fillStyle    = 'rgba(255,255,255,0.55)';
-        ctx.font         = '9px monospace';
+        const plateW = 24;
+        const plateY = fy + fh + 8;
+        ctx.fillStyle = highlighted ? 'rgba(200,168,48,0.75)' : 'rgba(40,32,20,0.65)';
+        ctx.beginPath();
+        ctx.roundRect(px - plateW / 2, plateY, plateW, 11, 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(200,168,48,0.5)';
+        ctx.lineWidth = 0.6;
+        ctx.stroke();
+        ctx.fillStyle    = highlighted ? '#1a1408' : 'rgba(240,226,180,0.8)';
+        ctx.font         = 'bold 8px monospace';
         ctx.textAlign    = 'center';
-        ctx.textBaseline = 'top';
-        ctx.fillText(`#${num}`, sx, fy + fh + 7);
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`#${num}`, px, plateY + 5.5);
       }
     }
   }
@@ -547,12 +908,28 @@ export class Renderer {
   _drawCharacter(char, camera) {
     const sx   = char.sx + camera.offsetX;
     const sy   = char.sy + camera.offsetY + TILE_H / 2;
-    const bobY = char.moving ? Math.sin(char.walkFrame * Math.PI / 2) * 1.5 : 0;
+    const bobY = char.moving ? Math.sin(char.walkFrame * Math.PI / 2) * 1.8 : 0;
     const ctx  = this.ctx;
+
+    // Soft contact shadow on the ground
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(sx, sy + 3, 13, 5, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.20)';
+    ctx.fill();
+    ctx.restore();
 
     ctx.save();
     ctx.translate(sx, sy + bobY);
 
+    // Character artwork drawn slightly larger for readability
+    ctx.save();
+    ctx.scale(1.15, 1.15);
+    if (!char.moving) {
+      // Subtle idle breathing
+      const breathe = 1 + Math.sin(this._time * 1.8 + sx * 0.02) * 0.012;
+      ctx.scale(1, breathe);
+    }
     if (char.characterStyle === 'edwdw') {
       this._drawEdwdw(ctx, char.facing, char.walkFrame, char.moving);
     } else if (char.characterStyle === 'sabibi') {
@@ -560,6 +937,7 @@ export class Renderer {
     } else {
       this._drawGenericChar(ctx, char);
     }
+    ctx.restore();
 
     // Name tag for remote player
     if (char.id === 'remote' && char.name) {
@@ -569,20 +947,23 @@ export class Renderer {
       const label      = char.name;
       const tw         = ctx.measureText(label).width;
       // Background pill
-      ctx.fillStyle    = 'rgba(0,0,0,0.55)';
+      ctx.fillStyle    = 'rgba(12,10,18,0.72)';
       ctx.beginPath();
-      ctx.roundRect(-(tw / 2) - 5, -88, tw + 10, 16, 4);
+      ctx.roundRect(-(tw / 2) - 6, -98, tw + 12, 17, 8);
       ctx.fill();
+      ctx.strokeStyle = 'rgba(200,168,48,0.45)';
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
       // Text
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText(label, 0, -74);
+      ctx.fillStyle = '#f2e8cf';
+      ctx.fillText(label, 0, -83);
     }
 
     // Emoji flotante — sube y se desvanece en 2 segundos
     if (char.activeEmoji) {
       const { glyph, age } = char.activeEmoji;
       const progress = age / 2.0;                                     // 0..1
-      const floatY   = -108 - progress * 36;                          // sube 36px sobre el name tag
+      const floatY   = -116 - progress * 36;                          // sube 36px sobre el name tag
       const alpha    = progress < 0.65 ? 1 : 1 - ((progress - 0.65) / 0.35); // fade los últimos 35%
       const scale    = progress < 0.12 ? progress / 0.12 : 1;        // pop-in inicial
 
@@ -1213,12 +1594,84 @@ export class Renderer {
     ctx.fill();
   }
 
+  // ── Atmosphere & transitions ───────────────────────────────────────────────
+
+  /** Ambient particles + vignette drawn on top of the world. */
+  drawAtmosphere() {
+    const ctx = this.ctx;
+    const w = this.width, h = this.height, t = this._time;
+
+    // Ambient particles
+    ctx.save();
+    if (this._ambient === 'exterior') {
+      // Drifting pollen / leaves in the garden
+      for (let i = 0; i < 22; i++) {
+        const seed = i * 127.1;
+        const x = ((seed * 3.7 + t * (12 + (i % 5) * 4)) % (w + 80)) - 40;
+        const y = ((seed * 1.9 + Math.sin(t * 0.6 + i) * 26 + t * 4) % (h + 40)) - 20;
+        const r = 1.2 + (i % 3) * 0.6;
+        ctx.globalAlpha = 0.16 + 0.10 * Math.sin(t * 1.3 + i);
+        ctx.fillStyle = i % 4 === 0 ? '#a8c860' : '#f0e6a8';
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else {
+      // Dust motes floating in the museum light
+      for (let i = 0; i < 26; i++) {
+        const seed = i * 173.7;
+        const x = ((seed * 5.1 + Math.sin(t * 0.35 + i * 2) * 40 + t * 3) % (w + 60)) - 30;
+        const y = ((seed * 2.3 + Math.cos(t * 0.3 + i) * 30 - t * 2 + 2000) % (h + 60)) - 30;
+        const r = 0.8 + (i % 3) * 0.7;
+        ctx.globalAlpha = 0.10 + 0.08 * Math.sin(t * 0.9 + i * 1.7);
+        ctx.fillStyle = '#ffe8b8';
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+
+    // Soft vignette
+    if (!this._vignette) {
+      const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35,
+                                         w / 2, h / 2, Math.max(w, h) * 0.75);
+      g.addColorStop(0, 'rgba(0,0,0,0)');
+      g.addColorStop(1, 'rgba(0,0,0,0.38)');
+      this._vignette = g;
+    }
+    ctx.fillStyle = this._vignette;
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  /** Black fade overlay for zone transitions. */
+  drawFade() {
+    if (this._fade <= 0) return;
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.globalAlpha = this._fade;
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, this.width, this.height);
+    ctx.restore();
+  }
+
   /** Render a character preview into a small canvas element. */
   drawCharacterPreview(canvas, style) {
     const ctx = canvas.getContext('2d');
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cssW = canvas.clientWidth || canvas.width;
+    const cssH = canvas.clientHeight || canvas.height;
+    if (canvas.width !== Math.round(cssW * dpr)) {
+      canvas.width  = Math.round(cssW * dpr);
+      canvas.height = Math.round(cssH * dpr);
+      canvas.style.width  = `${cssW}px`;
+      canvas.style.height = `${cssH}px`;
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cssW, cssH);
     ctx.save();
-    ctx.translate(canvas.width / 2, canvas.height * 0.72);
+    ctx.translate(cssW / 2, cssH * 0.80);
+    ctx.scale(1.55, 1.55);
     if (style === 'edwdw') {
       this._drawEdwdw(ctx, 'se', 0, false);
     } else if (style === 'sabibi') {
