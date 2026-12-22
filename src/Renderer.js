@@ -2085,16 +2085,16 @@ export class Renderer {
     ctx.fillStyle = hairBase;
     ctx.beginPath();
     ctx.moveTo(-7.4, -54);
-    ctx.bezierCurveTo(-10.8 + hairSway * 0.2, -44, -11.5 + hairSway * 0.5, -34, -8.8 + hairSway, -26.0);
-    ctx.quadraticCurveTo(-6.6 + hairSway, -23.8, -4.8 + hairSway * 0.7, -25.2);
-    ctx.bezierCurveTo(-5.2 + hairSway * 0.3, -33, -5.4, -43, -5.2, -50);
+    ctx.bezierCurveTo(-10.2 + hairSway * 0.2, -48, -10.6 + hairSway * 0.5, -43, -8.2 + hairSway, -39.2);
+    ctx.quadraticCurveTo(-6.4 + hairSway, -37.6, -4.8 + hairSway * 0.7, -39.0);
+    ctx.bezierCurveTo(-5.2 + hairSway * 0.3, -43, -5.4, -48, -5.2, -50);
     ctx.closePath();
     ctx.fill();
     ctx.beginPath();
     ctx.moveTo(7.4, -54);
-    ctx.bezierCurveTo(10.8 + hairSway * 0.2, -44, 11.5 + hairSway * 0.5, -34, 8.8 + hairSway, -26.0);
-    ctx.quadraticCurveTo(6.6 + hairSway, -23.8, 4.8 + hairSway * 0.7, -25.2);
-    ctx.bezierCurveTo(5.2 + hairSway * 0.3, -33, 5.4, -43, 5.2, -50);
+    ctx.bezierCurveTo(10.2 + hairSway * 0.2, -48, 10.6 + hairSway * 0.5, -43, 8.2 + hairSway, -39.2);
+    ctx.quadraticCurveTo(6.4 + hairSway, -37.6, 4.8 + hairSway * 0.7, -39.0);
+    ctx.bezierCurveTo(5.2 + hairSway * 0.3, -43, 5.4, -48, 5.2, -50);
     ctx.closePath();
     ctx.fill();
 
@@ -2143,20 +2143,20 @@ export class Renderer {
     ctx.closePath();
     ctx.fill();
 
-    // Layered face-framing locks falling to the chest
+    // Short layered face-framing locks ending at the jaw
     ctx.fillStyle = '#0c0b0f';
     ctx.beginPath();
     ctx.moveTo(hx - 7.4, hy - 3.4);
-    ctx.bezierCurveTo(hx - 8.8, hy + 3, hx - 8.0 + hairSway * 0.3, hy + 13, hx - 6.8 + hairSway * 0.6, hy + 21);
-    ctx.quadraticCurveTo(hx - 5.4 + hairSway * 0.5, hy + 16, hx - 4.9, hy + 10);
-    ctx.bezierCurveTo(hx - 5.0, hy + 3, hx - 5.2, hy - 1, hx - 5.4, hy - 3.4);
+    ctx.bezierCurveTo(hx - 8.8, hy + 2, hx - 8.4 + hairSway * 0.3, hy + 7.4, hx - 7.0 + hairSway * 0.6, hy + 12);
+    ctx.quadraticCurveTo(hx - 5.8 + hairSway * 0.5, hy + 9.2, hx - 4.9, hy + 6.8);
+    ctx.bezierCurveTo(hx - 5.0, hy + 2, hx - 5.2, hy - 1, hx - 5.4, hy - 3.4);
     ctx.closePath();
     ctx.fill();
     ctx.beginPath();
     ctx.moveTo(hx + 7.4, hy - 3.4);
-    ctx.bezierCurveTo(hx + 8.8, hy + 3, hx + 8.0 + hairSway * 0.3, hy + 13, hx + 6.8 + hairSway * 0.6, hy + 21);
-    ctx.quadraticCurveTo(hx + 5.4 + hairSway * 0.5, hy + 16, hx + 4.9, hy + 10);
-    ctx.bezierCurveTo(hx + 5.0, hy + 3, hx + 5.2, hy - 1, hx + 5.4, hy - 3.4);
+    ctx.bezierCurveTo(hx + 8.8, hy + 2, hx + 8.4 + hairSway * 0.3, hy + 7.4, hx + 7.0 + hairSway * 0.6, hy + 12);
+    ctx.quadraticCurveTo(hx + 5.8 + hairSway * 0.5, hy + 9.2, hx + 4.9, hy + 6.8);
+    ctx.bezierCurveTo(hx + 5.0, hy + 2, hx + 5.2, hy - 1, hx + 5.4, hy - 3.4);
     ctx.closePath();
     ctx.fill();
 
@@ -2178,9 +2178,9 @@ export class Renderer {
     ctx.lineWidth = 0.8;
     ctx.beginPath();
     ctx.moveTo(hx - 8.4 + hairSway * 0.4, hy + 1.0);
-    ctx.quadraticCurveTo(hx - 9.0 + hairSway * 0.5, hy + 8, hx - 8.0 + hairSway * 0.7, hy + 16);
+    ctx.quadraticCurveTo(hx - 8.9 + hairSway * 0.5, hy + 5, hx - 8.1 + hairSway * 0.7, hy + 9);
     ctx.moveTo(hx + 8.4 + hairSway * 0.4, hy + 1.0);
-    ctx.quadraticCurveTo(hx + 9.0 + hairSway * 0.5, hy + 8, hx + 8.0 + hairSway * 0.7, hy + 16);
+    ctx.quadraticCurveTo(hx + 8.9 + hairSway * 0.5, hy + 5, hx + 8.1 + hairSway * 0.7, hy + 9);
     ctx.stroke();
 
     // ── Face details ──────────────────────────────────────────────────────
@@ -2630,31 +2630,31 @@ export class Renderer {
     hairGrad.addColorStop(0.42, '#120f13');
     hairGrad.addColorStop(1,    '#050507');
 
-    // Main cascading mass (layered ends around mid-back)
+    // Short layered mass ending just past the nape
     ctx.fillStyle = hairGrad;
     ctx.beginPath();
     ctx.moveTo(hx - 7.6, hy - 2);
-    ctx.bezierCurveTo(hx - 8.8, hy + 8, hx - 8.4 + hairSway * 0.3, hy + 18, hx - 6.6 + hairSway, hy + 27.2);
-    ctx.quadraticCurveTo(hx - 4.4 + hairSway, hy + 30.6, hx - 2.2 + hairSway * 0.9, hy + 27.8);
-    ctx.quadraticCurveTo(hx + hairSway * 0.9, hy + 31.0, hx + 2.2 + hairSway * 0.9, hy + 28.0);
-    ctx.quadraticCurveTo(hx + 4.6 + hairSway, hy + 30.4, hx + 6.6 + hairSway, hy + 27.0);
-    ctx.bezierCurveTo(hx + 8.4 + hairSway * 0.3, hy + 18, hx + 8.8, hy + 8, hx + 7.6, hy - 2);
+    ctx.bezierCurveTo(hx - 8.8, hy + 4, hx - 9.0 + hairSway * 0.3, hy + 8.5, hx - 7.4 + hairSway, hy + 12.6);
+    ctx.quadraticCurveTo(hx - 5.2 + hairSway, hy + 15.0, hx - 2.8 + hairSway * 0.9, hy + 12.4);
+    ctx.quadraticCurveTo(hx + hairSway * 0.9, hy + 15.4, hx + 2.8 + hairSway * 0.9, hy + 12.4);
+    ctx.quadraticCurveTo(hx + 5.2 + hairSway, hy + 15.0, hx + 7.4 + hairSway, hy + 12.6);
+    ctx.bezierCurveTo(hx + 9.0 + hairSway * 0.3, hy + 8.5, hx + 8.8, hy + 4, hx + 7.6, hy - 2);
     ctx.closePath();
     ctx.fill();
 
-    // Layered side locks over the shoulders
+    // Short layered side locks around the jaw
     ctx.beginPath();
     ctx.moveTo(hx - 7.4, hy - 4);
-    ctx.bezierCurveTo(hx - 10.8, hy + 3, hx - 11.4 + hairSway * 0.5, hy + 13, hx - 9.2 + hairSway, hy + 22.4);
-    ctx.quadraticCurveTo(hx - 6.6 + hairSway, hy + 18.6, hx - 5.6 + hairSway * 0.7, hy + 14.6);
-    ctx.bezierCurveTo(hx - 6.2, hy + 8, hx - 5.8, hy + 2, hx - 5.4, hy - 4);
+    ctx.bezierCurveTo(hx - 10.4, hy + 1, hx - 10.6 + hairSway * 0.5, hy + 6.4, hx - 8.8 + hairSway, hy + 10.8);
+    ctx.quadraticCurveTo(hx - 6.8 + hairSway, hy + 8.4, hx - 5.8 + hairSway * 0.7, hy + 6.2);
+    ctx.bezierCurveTo(hx - 6.2, hy + 4, hx - 5.8, hy + 1, hx - 5.4, hy - 4);
     ctx.closePath();
     ctx.fill();
     ctx.beginPath();
     ctx.moveTo(hx + 7.4, hy - 4);
-    ctx.bezierCurveTo(hx + 10.8, hy + 3, hx + 11.4 + hairSway * 0.5, hy + 13, hx + 9.2 + hairSway, hy + 22.4);
-    ctx.quadraticCurveTo(hx + 6.6 + hairSway, hy + 18.6, hx + 5.6 + hairSway * 0.7, hy + 14.6);
-    ctx.bezierCurveTo(hx + 6.2, hy + 8, hx + 5.8, hy + 2, hx + 5.4, hy - 4);
+    ctx.bezierCurveTo(hx + 10.4, hy + 1, hx + 10.6 + hairSway * 0.5, hy + 6.4, hx + 8.8 + hairSway, hy + 10.8);
+    ctx.quadraticCurveTo(hx + 6.8 + hairSway, hy + 8.4, hx + 5.8 + hairSway * 0.7, hy + 6.2);
+    ctx.bezierCurveTo(hx + 6.2, hy + 4, hx + 5.8, hy + 1, hx + 5.4, hy - 4);
     ctx.closePath();
     ctx.fill();
 
@@ -2682,9 +2682,9 @@ export class Renderer {
       ctx.beginPath();
       ctx.moveTo(hx + xOff * 0.8, hy - 6.2);
       ctx.bezierCurveTo(
-        hx + xOff * 0.98 + Math.sin(t * 1.4 + xOff) * 0.8, hy + 4,
-        hx + xOff * 0.95 + hairSway * 0.4, hy + 13,
-        hx + xOff * 0.8 + hairSway, hy + 23,
+        hx + xOff * 0.98 + Math.sin(t * 1.4 + xOff) * 0.8, hy + 2.4,
+        hx + xOff * 0.95 + hairSway * 0.4, hy + 7,
+        hx + xOff * 0.8 + hairSway, hy + 11,
       );
       ctx.stroke();
     }
